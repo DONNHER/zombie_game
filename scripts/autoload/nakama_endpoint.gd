@@ -1,9 +1,10 @@
 extends RefCounted
 
-const DEFAULT_URL := "https://arthritis-inquiry-variance-handheld.trycloudflare.com"
+const DEFAULT_URL := "https://ranger-outbreak.agrivet-ledger.workers.dev"
 const RETIRED_URLS := [
 	"https://mardi-interest-postal-memorabilia.trycloudflare.com",
 	"https://bedrooms-value-expand-arch.trycloudflare.com",
+	"https://arthritis-inquiry-variance-handheld.trycloudflare.com",
 ]
 
 
