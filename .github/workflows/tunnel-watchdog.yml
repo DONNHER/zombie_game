@@ -1,0 +1,29 @@
+name: Tunnel Watchdog
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/tunnel-watchdog.yml'
+      - 'deploy/tunnel-watchdog.sh'
+
+permissions:
+  contents: read
+
+jobs:
+  keep-tunnel-alive:
+    if: github.repository == 'DONNHER/zombie_game' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, Linux, X64, ranger-kali]
+    concurrency:
+      group: ranger-kali-tunnel-watchdog
+      cancel-in-progress: false
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check Nakama and repair the tunnel route if needed
+        run: bash deploy/tunnel-watchdog.sh

@@ -20,7 +20,7 @@ fi
 is_nakama_ok() {
   local url="$1"
   local code
-  code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "$url" 2>/dev/null || echo 000)"
+  code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "$url" 2>/dev/null)" || return 1
   [[ "$code" == "200" ]]
 }
 
@@ -90,18 +90,29 @@ if [[ "$healthy" -ne 1 ]]; then
   fi
 fi
 
-# 2. Sync permanent Cloudflare Worker KV target if changed
-if [[ -n "${TUNNEL_UPDATE_SECRET:-}" ]]; then
-  current_target="$(curl -fsS --max-time 10 "${permanent_url}/_status" 2>/dev/null \
-    | python3 -c 'import json,sys; print(json.load(sys.stdin).get("target_url") or "")' 2>/dev/null || true)"
-  if [[ "$current_target" != "$live_url" ]]; then
-    payload="$(python3 -c 'import json,sys; print(json.dumps({"url": sys.argv[1]}))' "$live_url")"
-    curl -fsS --max-time 15 -X POST "${permanent_url}/_update" \
-      -H "Authorization: Bearer ${TUNNEL_UPDATE_SECRET}" \
-      -H "Content-Type: application/json" \
-      -d "$payload" >/dev/null
-    echo "Updated ${permanent_url} -> ${live_url}"
-  else
-    echo "Permanent proxy ${permanent_url} already targets ${live_url}"
+# 2. Sync the Worker with the live Quick Tunnel.
+current_target="$(curl -fsS --max-time 10 "${permanent_url}/_status" 2>/dev/null \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin).get("target_url") or "")' 2>/dev/null || true)"
+if [[ "$current_target" != "$live_url" ]]; then
+  if [[ -z "${TUNNEL_UPDATE_SECRET:-}" ]]; then
+    echo "The Worker route needs updating, but the Kali updater secret is missing." >&2
+    exit 1
   fi
+  payload="$(python3 -c 'import json,sys; print(json.dumps({"url": sys.argv[1]}))' "$live_url")"
+  curl -fsS --max-time 15 -X POST "${permanent_url}/_update" \
+    -H "Authorization: Bearer ${TUNNEL_UPDATE_SECRET}" \
+    -H 'Content-Type: application/json' \
+    -d "$payload" >/dev/null
+  echo "Updated ${permanent_url} -> ${live_url}"
 fi
+
+# Allow time for the Worker route to propagate after an update.
+for attempt in {1..12}; do
+  if is_nakama_ok "${permanent_url}/healthcheck"; then
+    echo "Verified public Nakama at ${permanent_url}"
+    exit 0
+  fi
+  [[ "$attempt" -eq 12 ]] || sleep 5
+done
+echo "Public Nakama healthcheck failed at ${permanent_url}/healthcheck" >&2
+exit 1

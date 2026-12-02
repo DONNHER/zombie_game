@@ -77,13 +77,11 @@ text = "Create Account"
 layout_mode = 2
 theme_override_colors/font_color = Color(0.580392, 0.639216, 0.721569, 1)
 theme_override_font_sizes/font_size = 12
-text = "Nakama Server URL (e.g. http://192.168.1.50:7350 on LAN)"
+text = "Nakama Server URL"
 
 [node name="ServerInput" type="LineEdit" parent="Center/Panel/Margin/VBox"]
 custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
-text = "http://127.0.0.1:7350"
-placeholder_text = "http://127.0.0.1:7350"
 
 [node name="UserInput" type="LineEdit" parent="Center/Panel/Margin/VBox"]
 custom_minimum_size = Vector2(0, 42)

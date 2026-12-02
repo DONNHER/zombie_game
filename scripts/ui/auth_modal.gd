@@ -1,5 +1,7 @@
 extends Control
 
+const NakamaEndpoint = preload("res://scripts/autoload/nakama_endpoint.gd")
+
 signal closed
 signal authenticated_online
 signal continued_offline
@@ -22,6 +24,7 @@ var _busy: bool = false
 
 
 func _ready() -> void:
+	server_input.placeholder_text = NakamaEndpoint.DEFAULT_URL
 	server_input.text = NetworkManager.server_url
 	user_input.text = str(SaveManager.save_data.get("username", "Ranger"))
 
