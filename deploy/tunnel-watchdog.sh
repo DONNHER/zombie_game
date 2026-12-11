@@ -30,19 +30,15 @@ if ! is_nakama_ok "$local_health_url"; then
   exit 1
 fi
 
+if is_nakama_ok "${permanent_url}/healthcheck"; then
+  echo "Verified public Nakama at ${permanent_url}"
+  exit 0
+fi
+
 extract_url() {
-  local since_flag="${1:-}"
-  if [[ -n "$since_flag" ]]; then
-    docker logs --since "$since_flag" "$tunnel_container" 2>&1 \
-      | grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' \
-      | grep -v '^https://api\.trycloudflare\.com$' \
-      | tail -n 1 || true
-  else
-    docker logs "$tunnel_container" 2>&1 \
-      | grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' \
-      | grep -v '^https://api\.trycloudflare\.com$' \
-      | tail -n 1 || true
-  fi
+  docker logs --tail 200 "$tunnel_container" 2>&1 \
+    | sed -nE 's/.*\|[[:space:]]+(https:\/\/[a-z0-9-]+\.trycloudflare\.com)[[:space:]]+\|.*/\1/p' \
+    | tail -n 1 || true
 }
 
 current_url="$(extract_url)"
@@ -60,32 +56,18 @@ fi
 live_url="$current_url"
 if [[ "$healthy" -ne 1 ]]; then
   echo "Quick Tunnel (${current_url:-none}) unreachable; restarting $tunnel_container..."
-  restart_ts="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   docker restart "$tunnel_container" >/dev/null
   live_url=""
-  for _ in $(seq 1 40); do
-    logs="$(docker logs --since "$restart_ts" "$tunnel_container" 2>&1 || true)"
-    candidate="$(printf '%s\n' "$logs" | grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' | grep -v '^https://api\.trycloudflare\.com$' | tail -n 1 || true)"
-    if [[ -n "$candidate" ]]; then
+  for _ in $(seq 1 30); do
+    candidate="$(extract_url)"
+    if [[ -n "$candidate" ]] && is_nakama_ok "${candidate}/healthcheck"; then
       live_url="$candidate"
-      break
-    fi
-    sleep 1
-  done
-  if [[ -z "$live_url" ]]; then
-    echo "Timed out waiting for new Quick Tunnel URL from $tunnel_container." >&2
-    exit 1
-  fi
-  ready=0
-  for _ in $(seq 1 20); do
-    if is_nakama_ok "${live_url}/healthcheck"; then
-      ready=1
       break
     fi
     sleep 2
   done
-  if [[ "$ready" -ne 1 ]]; then
-    echo "New Quick Tunnel $live_url failed /healthcheck." >&2
+  if [[ -z "$live_url" ]]; then
+    echo "Timed out waiting for a healthy Quick Tunnel from $tunnel_container." >&2
     exit 1
   fi
 fi
