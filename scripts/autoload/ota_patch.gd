@@ -10,6 +10,8 @@ var _startup_resources: Array[Resource] = []
 
 
 func _init() -> void:
+	if OS.has_feature("editor"):
+		return
 	var receipt := ConfigFile.new()
 	if receipt.load(RECEIPT_PATH) != OK:
 		return
